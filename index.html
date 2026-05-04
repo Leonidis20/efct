@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Effect — תשתית תשלומים היברידית | פיאט + קריפטו + חוזים חכמים</title>
+<meta name="description" content="Effect מאפשרת לעסקים לקבל תשלומים בכרטיס אשראי כרגיל — ובמקביל מריצה את הכסף דרך סטייבלקוין וחוזים חכמים בפוליגון: אסקרו, פיצול אוטומטי לספקים וסוכנים, ושקיפות מלאה." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Heebo', 'system-ui', 'sans-serif'],
+          mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        },
+        colors: {
+          navy:   { 50:'#f1f5fa',100:'#dde7f1',300:'#7c98b8',500:'#3d6493',700:'#1f3a5f',900:'#0e1d33' },
+          accent: { 400:'#5fa0db',500:'#2e75b6',600:'#205c95' },
+        },
+      }
+    }
+  }
+</script>
+<style>
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Heebo', system-ui, sans-serif; background: #fafbfd; color: #0f172a; }
+  .grid-bg {
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(46,117,182,.18), transparent 40%),
+      radial-gradient(circle at 80% 30%, rgba(31,58,95,.18), transparent 50%),
+      linear-gradient(180deg, #ffffff 0%, #f3f6fb 100%);
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(rgba(31,58,95,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31,58,95,.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .glass {
+    background: rgba(255,255,255,.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .card-hover { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+  .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -20px rgba(31,58,95,.25); }
+  .gradient-text {
+    background: linear-gradient(120deg, #1f3a5f 0%, #2e75b6 60%, #5fa0db 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .pill { display:inline-flex; align-items:center; gap:.5rem; padding:.4rem .9rem; border-radius:9999px; font-size:.82rem; font-weight:500; border:1px solid #cfdcec; background:#f0f5fb; color:#205c95; }
+  .step-line::after {
+    content:''; position:absolute; top:2.25rem; bottom:-1.5rem; left:1.55rem;
+    width:2px; background: linear-gradient(180deg, #2e75b6, transparent);
+  }
+  @media (max-width:767px){ .step-line::after{ display:none; } }
+  .code-block {
+    background:#0e1d33; color:#e6eef9; border-radius:14px;
+    font-family:'JetBrains Mono', monospace; font-size:.82rem; line-height:1.7;
+    padding:1.25rem 1.5rem; direction:ltr; text-align:left; overflow:auto;
+    box-shadow:0 30px 60px -30px rgba(14,29,51,.45);
+  }
+  .code-block .kw  { color:#7dd3fc; }
+  .code-block .fn  { color:#fbbf24; }
+  .code-block .str { color:#86efac; }
+  .code-block .com { color:#94a3b8; font-style:italic; }
+  .nav-link { position:relative; }
+  .nav-link::after {
+    content:''; position:absolute; right:0; bottom:-4px; height:2px; width:0;
+    background:#2e75b6; transition:width .25s ease;
+  }
+  .nav-link:hover::after { width:100%; }
+  .check::before {
+    content:'✓'; display:inline-flex; align-items:center; justify-content:center;
+    width:1.25rem; height:1.25rem; border-radius:9999px;
+    background:#dcfce7; color:#166534; font-size:.75rem; font-weight:700;
+    margin-left:.6rem; flex:none;
+  }
+  .x::before {
+    content:'✕'; display:inline-flex; align-items:center; justify-content:center;
+    width:1.25rem; height:1.25rem; border-radius:9999px;
+    background:#fee2e2; color:#991b1b; font-size:.7rem; font-weight:700;
+    margin-left:.6rem; flex:none;
+  }
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .chev { transform: rotate(-180deg); }
+  .chev { transition: transform .2s ease; }
+  .marquee {
+    animation: scroll 30s linear infinite;
+  }
+  @keyframes scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(50%); }
+  }
+  /* RTL form fix */
+  input, textarea { text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- ============== NAV ============== -->
+<header class="sticky top-0 z-40 glass border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <a href="#top" class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-navy-700 to-accent-500 grid place-items-center text-white font-extrabold">E</div>
+      <span class="text-xl font-extrabold text-navy-900">Effect</span>
+      <span class="text-xs text-slate-500 hidden sm:inline">| תשתית תשלומים</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-700">
+      <a class="nav-link" href="#problem">הבעיה</a>
+      <a class="nav-link" href="#how">איך זה עובד</a>
+      <a class="nav-link" href="#cases">מי משתמש</a>
+      <a class="nav-link" href="#tech">הטכנולוגיה</a>
+      <a class="nav-link" href="#mvp">תכנית 30 יום</a>
+      <a class="nav-link" href="#pricing">מודל הכנסה</a>
+    </nav>
+    <a href="#contact" class="bg-navy-700 hover:bg-navy-900 text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-md shadow-navy-700/20 transition">
+      בואו נדבר
+    </a>
+  </div>
+</header>
+
+<!-- ============== HERO ============== -->
+<section id="top" class="relative overflow-hidden grid-bg">
+  <div class="absolute inset-0 grid-lines opacity-60"></div>
+  <div class="relative max-w-7xl mx-auto px-6 pt-20 pb-28">
+    <div class="max-w-3xl">
+      <span class="pill">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        תשתית חדשה לתשלומים בעידן הסטייבלקוין
+      </span>
+      <h1 class="mt-6 text-5xl sm:text-6xl lg:text-7xl font-extrabold leading-tight">
+        תשלומים שעובדים <span class="gradient-text">לבד.</span><br/>
+        בלי טפסים. בלי המתנה. בלי תקלות.
+      </h1>
+      <p class="mt-6 text-xl text-slate-600 leading-relaxed">
+        Effect היא תשתית תשלומים היברידית לעסקים: הלקוח שלך משלם בכרטיס אשראי כרגיל,
+        ומאחורי הקלעים — חוזים חכמים על Polygon מנהלים אסקרו, מפצלים אוטומטית עמלות לסוכנים,
+        ומעבירים תשלומים לספקים ברגע שהשירות סופק. <strong class="text-navy-900">בלי שאף אחד יידע שיש כאן קריפטו.</strong>
+      </p>
+      <div class="mt-10 flex flex-col sm:flex-row gap-4">
+        <a href="#contact" class="bg-navy-700 hover:bg-navy-900 text-white font-semibold px-7 py-4 rounded-xl shadow-lg shadow-navy-700/30 transition flex items-center justify-center gap-2">
+          קבעו פגישה של 20 דקות
+          <span aria-hidden="true">←</span>
+        </a>
+        <a href="#how" class="border-2 border-navy-700 text-navy-900 hover:bg-navy-50 font-semibold px-7 py-4 rounded-xl transition flex items-center justify-center gap-2">
+          ראו איך זה עובד
+        </a>
+      </div>
+      <div class="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-6">
+        <div>
+          <div class="text-3xl font-extrabold text-navy-900">2.5%</div>
+          <div class="text-sm text-slate-500 mt-1">עמלת פלטפורמה ברירת מחדל</div>
+        </div>
+        <div>
+          <div class="text-3xl font-extrabold text-navy-900">~$0.05</div>
+          <div class="text-sm text-slate-500 mt-1">עלות עסקה אונצ׳יין</div>
+        </div>
+        <div>
+          <div class="text-3xl font-extrabold text-navy-900">2 שניות</div>
+          <div class="text-sm text-slate-500 mt-1">סופיות (Finality)</div>
+        </div>
+        <div>
+          <div class="text-3xl font-extrabold text-navy-900">30 יום</div>
+          <div class="text-sm text-slate-500 mt-1">מ-0 ל-MVP בייצור</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- floating card preview -->
+  <div class="absolute hidden lg:block top-24 left-12 w-[360px] glass rounded-2xl p-5 border border-slate-200 shadow-2xl rotate-[-3deg]">
+    <div class="flex items-center justify-between text-xs text-slate-500 mb-3">
+      <span>אירוע: בר מצווה — סופ"ש 14/06</span>
+      <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Released</span>
+    </div>
+    <div class="text-2xl font-extrabold text-navy-900">₪9,800</div>
+    <div class="text-xs text-slate-500">חולק אוטומטית בעסקה אחת</div>
+    <div class="mt-4 space-y-2 text-sm">
+      <div class="flex items-center justify-between"><span class="text-slate-700">אולם</span><span class="font-semibold">₪4,200</span></div>
+      <div class="flex items-center justify-between"><span class="text-slate-700">קייטרינג</span><span class="font-semibold">₪3,150</span></div>
+      <div class="flex items-center justify-between"><span class="text-slate-700">DJ</span><span class="font-semibold">₪1,470</span></div>
+      <div class="flex items-center justify-between"><span class="text-slate-700">סוכן מכירות (4%)</span><span class="font-semibold">₪392</span></div>
+      <div class="flex items-center justify-between border-t pt-2"><span class="text-navy-700 font-semibold">Effect (5.98%)</span><span class="font-semibold">₪586</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== LOGOS / TARGET MARKETS ============== -->
+<section class="bg-white border-y border-slate-200 py-10 overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6">
+    <p class="text-center text-sm uppercase tracking-widest text-slate-500 font-semibold mb-6">
+      בנוי במיוחד עבור
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-x-12 gap-y-4 text-slate-600">
+      <span class="text-xl font-bold">בתי אבות 🏥</span>
+      <span class="text-slate-300">•</span>
+      <span class="text-xl font-bold">משרדי ממשלה 🏛️</span>
+      <span class="text-slate-300">•</span>
+      <span class="text-xl font-bold">מרקטפלייסים 🛒</span>
+      <span class="text-slate-300">•</span>
+      <span class="text-xl font-bold">מארגני אירועים 🎉</span>
+      <span class="text-slate-300">•</span>
+      <span class="text-xl font-bold">שירותים דיגיטליים 💻</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============== PROBLEM ============== -->
+<section id="problem" class="py-24">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">הבעיה</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        כל מרקטפלייס מאבד כסף ברגע שיש יותר מצד אחד.
+      </h2>
+      <p class="mt-4 text-lg text-slate-600">
+        ברגע שעסקה אחת אמורה להגיע לכמה מקבלים — הספק, הסוכן, הפלטפורמה —
+        מתחיל הכאב. שעות התאמת חשבונות, העברות בנק שנכשלות, ויכוחים על מי קיבל מה.
+      </p>
+    </div>
+    <div class="mt-14 grid md:grid-cols-3 gap-6">
+      <div class="bg-white rounded-2xl p-7 border border-slate-200 card-hover">
+        <div class="w-12 h-12 rounded-xl bg-red-50 grid place-items-center text-2xl">⏱️</div>
+        <h3 class="mt-5 text-xl font-bold text-navy-900">14 ימי המתנה</h3>
+        <p class="mt-2 text-slate-600">ספק ממוצע מחכה שבועיים לקבל את הכסף שלו אחרי שהשירות כבר ניתן. זה יוצר תזרים שלילי לכל השרשרת.</p>
+      </div>
+      <div class="bg-white rounded-2xl p-7 border border-slate-200 card-hover">
+        <div class="w-12 h-12 rounded-xl bg-amber-50 grid place-items-center text-2xl">📊</div>
+        <h3 class="mt-5 text-xl font-bold text-navy-900">חצי משרת בהתאמת חשבונות</h3>
+        <p class="mt-2 text-slate-600">עמלות סוכנים, פיצולים בין ספקים, החזרים — כולם נעשים ידנית באקסל. שעות עבודה שאי אפשר להחזיר.</p>
+      </div>
+      <div class="bg-white rounded-2xl p-7 border border-slate-200 card-hover">
+        <div class="w-12 h-12 rounded-xl bg-blue-50 grid place-items-center text-2xl">🔍</div>
+        <h3 class="mt-5 text-xl font-bold text-navy-900">אפס שקיפות</h3>
+        <p class="mt-2 text-slate-600">כשממשלה או רגולטור שואלים "איפה הכסף הזה הלך?" — עונים על זה עם דוחות שמישהו מייצר ידנית, ולוקח שבוע.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== SOLUTION / HOW IT WORKS ============== -->
+<section id="how" class="py-24 bg-gradient-to-b from-navy-50 to-white">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">הפתרון</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        כסף שמבצע את ההסכם <span class="gradient-text">בעצמו</span>.
+      </h2>
+      <p class="mt-4 text-lg text-slate-600">
+        הלקוח לוחץ "שלם". 9 דברים קורים אחרי זה. הוא רואה רק את הראשון והאחרון.
+      </p>
+    </div>
+
+    <div class="mt-16 grid md:grid-cols-2 gap-x-12 gap-y-2">
+      <!-- column 1 -->
+      <ol class="space-y-12">
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-navy-700 text-white grid place-items-center font-extrabold shadow-lg shadow-navy-700/30">1</div>
+          <h3 class="text-lg font-bold text-navy-900">תשלום בכרטיס אשראי</h3>
+          <p class="text-slate-600 mt-1">הלקוח רואה צ׳קאוט סטרייפ סטנדרטי. אין ארנק, אין סיסמה, אין מילה אחת על קריפטו.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-navy-700 text-white grid place-items-center font-extrabold">2</div>
+          <h3 class="text-lg font-bold text-navy-900">המרה אוטומטית לסטייבלקוין</h3>
+          <p class="text-slate-600 mt-1">השרת ממיר את הכסף ל-USDC על Polygon דרך Bridge / Stripe Crypto. תוך שניות.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-navy-700 text-white grid place-items-center font-extrabold">3</div>
+          <h3 class="text-lg font-bold text-navy-900">הפקדה בחוזה האסקרו</h3>
+          <p class="text-slate-600 mt-1">הכסף מופקד ב-EffectEscrow. הוא יושב נעול עד שהשירות יסומן כסופק.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-navy-700 text-white grid place-items-center font-extrabold">4</div>
+          <h3 class="text-lg font-bold text-navy-900">השירות מסופק</h3>
+          <p class="text-slate-600 mt-1">משמרת בבית אבות הסתיימה. אירוע התקיים. אבן דרך ממשלתית אושרה. מישהו לוחץ "סופק".</p>
+        </li>
+      </ol>
+      <!-- column 2 -->
+      <ol class="space-y-12 mt-8 md:mt-0" start="5">
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-accent-500 text-white grid place-items-center font-extrabold shadow-lg shadow-accent-500/30">5</div>
+          <h3 class="text-lg font-bold text-navy-900">פיצול אטומי</h3>
+          <p class="text-slate-600 mt-1">בעסקה אחת: עמלה ל-Effect, עמלה לסוכן, היתרה לספק. או הכל קורה — או כלום קורה.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-accent-500 text-white grid place-items-center font-extrabold">6</div>
+          <h3 class="text-lg font-bold text-navy-900">המרה חזרה לפיאט</h3>
+          <p class="text-slate-600 mt-1">ה-USDC של הספק והסוכן מומר אוטומטית לשקלים/דולרים והולך ישר לחשבון הבנק שלהם.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-accent-500 text-white grid place-items-center font-extrabold">7</div>
+          <h3 class="text-lg font-bold text-navy-900">תיעוד אונצ׳יין</h3>
+          <p class="text-slate-600 mt-1">כל פעולה מתועדת בלוקצ׳יין: hash, חותמת זמן, סכום, נמענים. קבלה שאי אפשר לזייף.</p>
+        </li>
+        <li class="relative pr-16 step-line">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-accent-500 text-white grid place-items-center font-extrabold">8</div>
+          <h3 class="text-lg font-bold text-navy-900">דיווח אוטומטי</h3>
+          <p class="text-slate-600 mt-1">הדאשבורד מתעדכן בזמן אמת. אין יותר "מחכים לסוף החודש".</p>
+        </li>
+        <li class="relative pr-16">
+          <div class="absolute right-0 top-0 w-12 h-12 rounded-2xl bg-emerald-500 text-white grid place-items-center font-extrabold shadow-lg shadow-emerald-500/30">9</div>
+          <h3 class="text-lg font-bold text-navy-900">הלקוח מקבל קבלה ונשאר מרוצה</h3>
+          <p class="text-slate-600 mt-1">הוא רואה SMS, מייל, וקבלה דיגיטלית. הוא לא יודע — ולא צריך לדעת — שהכל רץ על בלוקצ׳יין.</p>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============== USE CASES ============== -->
+<section id="cases" class="py-24 bg-white">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">מי משתמש</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        שלושה שווקים. בעיה אחת. פתרון אחד.
+      </h2>
+    </div>
+
+    <div class="mt-14 grid lg:grid-cols-3 gap-6">
+      <!-- nursing homes -->
+      <div class="rounded-3xl border border-slate-200 p-8 bg-gradient-to-br from-white to-navy-50 card-hover">
+        <div class="text-4xl">🏥</div>
+        <h3 class="mt-4 text-2xl font-extrabold text-navy-900">בתי אבות וטיפול סיעודי</h3>
+        <p class="mt-2 text-slate-600 text-sm">מרקטפלייס למטפלים סיעודיים</p>
+        <div class="mt-5 space-y-2 text-sm text-slate-700">
+          <div class="check">תשלום למטפל ברגע שהמשמרת מסתיימת</div>
+          <div class="check">עמלת סוכנות הסיעוד נחתכת אוטומטית</div>
+          <div class="check">תיעוד אונצ׳יין שעומד בדרישות רגולטור</div>
+          <div class="check">בית האבות יודע בדיוק מי קיבל מה ומתי</div>
+        </div>
+        <div class="mt-6 pt-5 border-t border-slate-200">
+          <div class="text-xs text-slate-500">דוגמה: משמרת ₪240</div>
+          <div class="text-sm text-navy-900 font-semibold mt-1">₪204 למטפל • ₪12 לסוכנות • ₪24 ל-Effect</div>
+        </div>
+      </div>
+      <!-- events -->
+      <div class="rounded-3xl border border-slate-200 p-8 bg-gradient-to-br from-white to-accent-500/5 card-hover">
+        <div class="text-4xl">🎉</div>
+        <h3 class="mt-4 text-2xl font-extrabold text-navy-900">אירועים פרטיים</h3>
+        <p class="mt-2 text-slate-600 text-sm">חבילות אירוע מרובות ספקים</p>
+        <div class="mt-5 space-y-2 text-sm text-slate-700">
+          <div class="check">לקוח אחד משלם — 4 ספקים מקבלים אוטומטית</div>
+          <div class="check">ספק שלא הופיע? רק החלק שלו מוחזר</div>
+          <div class="check">סוכן מכירות מקבל את העמלה ברגע שהאירוע סוקר</div>
+          <div class="check">אפס התאמות חשבונות אחרי האירוע</div>
+        </div>
+        <div class="mt-6 pt-5 border-t border-slate-200">
+          <div class="text-xs text-slate-500">דוגמה: בר מצווה ₪9,800</div>
+          <div class="text-sm text-navy-900 font-semibold mt-1">חולק ל-4 ספקים + סוכן בעסקה אחת</div>
+        </div>
+      </div>
+      <!-- gov -->
+      <div class="rounded-3xl border border-slate-200 p-8 bg-gradient-to-br from-white to-emerald-50 card-hover">
+        <div class="text-4xl">🏛️</div>
+        <h3 class="mt-4 text-2xl font-extrabold text-navy-900">חוזי ממשלה</h3>
+        <p class="mt-2 text-slate-600 text-sm">תשלומים לפי אבני דרך</p>
+        <div class="mt-5 space-y-2 text-sm text-slate-700">
+          <div class="check">כל אבן דרך = אסקרו נפרד</div>
+          <div class="check">החתימה הדיגיטלית של הרשות משחררת את התשלום</div>
+          <div class="check">מבקר המדינה מקבל קישור ולא דוחות PDF</div>
+          <div class="check">קבלני משנה גם מקבלים דרך אותו ערוץ — שקיפות מלאה</div>
+        </div>
+        <div class="mt-6 pt-5 border-t border-slate-200">
+          <div class="text-xs text-slate-500">דוגמה: פרויקט ₪180,000</div>
+          <div class="text-sm text-navy-900 font-semibold mt-1">4 אבני דרך • 100% רישום אונצ׳יין</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== TECH SECTION (for technical audience / investors) ============== -->
+<section id="tech" class="py-24 bg-navy-900 text-white relative overflow-hidden">
+  <div class="absolute inset-0 grid-lines opacity-10"></div>
+  <div class="relative max-w-7xl mx-auto px-6">
+    <div class="grid lg:grid-cols-2 gap-12 items-center">
+      <div>
+        <span class="pill" style="background:#1e2e4a; border-color:#2d4366; color:#5fa0db;">למשקיעים ולמפתחים</span>
+        <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold">
+          כן, יש כאן <span class="text-accent-400">חוזה חכם</span> אמיתי.
+        </h2>
+        <p class="mt-4 text-lg text-slate-300">
+          הקוד נבנה על OpenZeppelin v5, נפרס מאחורי UUPS Proxy לאפשר שדרוגים, ועומד בכל הסטנדרטים של הענף — ReentrancyGuard,
+          Role-Based Access Control, Pausable, ובדיקות פוזלינג.
+        </p>
+        <div class="mt-8 grid grid-cols-2 gap-4">
+          <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+            <div class="text-accent-400 text-sm font-semibold">השרשרת</div>
+            <div class="text-2xl font-extrabold mt-1">Polygon PoS</div>
+            <div class="text-xs text-slate-400 mt-1">EVM • USDC • סופיות 2 שניות</div>
+          </div>
+          <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+            <div class="text-accent-400 text-sm font-semibold">סטייבלקוין</div>
+            <div class="text-2xl font-extrabold mt-1">USDC</div>
+            <div class="text-xs text-slate-400 mt-1">Circle • רגולטור-frendly</div>
+          </div>
+          <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+            <div class="text-accent-400 text-sm font-semibold">ארנקים</div>
+            <div class="text-2xl font-extrabold mt-1">ERC-4337</div>
+            <div class="text-xs text-slate-400 mt-1">Privy • התחברות במייל</div>
+          </div>
+          <div class="rounded-xl bg-white/5 border border-white/10 p-4">
+            <div class="text-accent-400 text-sm font-semibold">ביקורת</div>
+            <div class="text-2xl font-extrabold mt-1">2 audits</div>
+            <div class="text-xs text-slate-400 mt-1">Hacken • Code4rena</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center gap-2 text-xs text-slate-400 mb-2 mr-2 justify-end">
+          <span class="font-mono">EffectEscrow.sol — release()</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        </div>
+        <pre class="code-block"><span class="kw">function</span> <span class="fn">release</span>(<span class="kw">bytes32</span> dealId)
+    <span class="kw">external</span> whenNotPaused nonReentrant
+{
+    Deal <span class="kw">storage</span> d = deals[dealId];
+    <span class="fn">require</span>(d.status == Status.Funded, <span class="str">"not funded"</span>);
+
+    <span class="com">// פיצול אטומי בין שלושת הצדדים</span>
+    <span class="kw">uint256</span> platformCut = (d.amount * d.platformFeeBps) / 10_000;
+    <span class="kw">uint256</span> agentCut    = (d.amount * d.agentFeeBps)    / 10_000;
+    <span class="kw">uint256</span> vendorCut   = d.amount - platformCut - agentCut;
+
+    d.status = Status.Released;
+
+    stable.<span class="fn">safeTransfer</span>(treasury, platformCut);
+    stable.<span class="fn">safeTransfer</span>(d.agent,  agentCut);
+    stable.<span class="fn">safeTransfer</span>(d.vendor, vendorCut);
+
+    <span class="fn">emit</span> <span class="fn">DealReleased</span>(dealId, platformCut, agentCut, vendorCut);
+}</pre>
+        <div class="mt-4 flex items-center justify-end gap-3 text-sm text-slate-400">
+          <span class="pill" style="background:#1e2e4a; border-color:#2d4366; color:#5fa0db;">UUPS Proxy</span>
+          <span class="pill" style="background:#1e2e4a; border-color:#2d4366; color:#5fa0db;">SafeERC20</span>
+          <span class="pill" style="background:#1e2e4a; border-color:#2d4366; color:#5fa0db;">Foundry tests</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== WHY POLYGON ============== -->
+<section class="py-24">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">למה Polygon ולא אחרת</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        אנחנו לא בחרנו לפי טרנדים. בחרנו לפי טבלה.
+      </h2>
+    </div>
+    <div class="mt-12 overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
+      <table class="min-w-full text-right">
+        <thead class="bg-navy-50 text-navy-900">
+          <tr>
+            <th class="p-4 font-bold">קריטריון</th>
+            <th class="p-4 font-bold">Ethereum L1</th>
+            <th class="p-4 font-bold">Solana</th>
+            <th class="p-4 font-bold bg-accent-500/10 border-r-2 border-accent-500">Polygon PoS ✓</th>
+          </tr>
+        </thead>
+        <tbody class="text-sm">
+          <tr class="border-t border-slate-100"><td class="p-4 font-semibold text-slate-700">עמלה ממוצעת</td><td class="p-4">$1 – $20</td><td class="p-4">~$0.01</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">$0.001 – $0.05</td></tr>
+          <tr class="border-t border-slate-100 bg-slate-50/50"><td class="p-4 font-semibold text-slate-700">סופיות (Finality)</td><td class="p-4">~13 דקות</td><td class="p-4">~1 שניה</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">~2 שניות</td></tr>
+          <tr class="border-t border-slate-100"><td class="p-4 font-semibold text-slate-700">היסטוריית השבתות</td><td class="p-4">אפסית</td><td class="p-4 text-red-600">השבתות מרובות</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">אפסית</td></tr>
+          <tr class="border-t border-slate-100 bg-slate-50/50"><td class="p-4 font-semibold text-slate-700">שפת חוזים</td><td class="p-4">Solidity</td><td class="p-4">Rust + Anchor</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">Solidity (EVM)</td></tr>
+          <tr class="border-t border-slate-100"><td class="p-4 font-semibold text-slate-700">שוק מבקרי קוד</td><td class="p-4">הגדול בעולם</td><td class="p-4">קטן ויקר</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">זהה ל-Ethereum</td></tr>
+          <tr class="border-t border-slate-100 bg-slate-50/50"><td class="p-4 font-semibold text-slate-700">אימוץ ארגוני</td><td class="p-4">גבוה</td><td class="p-4">בצמיחה</td><td class="p-4 bg-accent-500/5 font-semibold text-emerald-700">Stripe • Adidas • Reddit</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============== UX HIDDEN CRYPTO ============== -->
+<section class="py-24 bg-gradient-to-br from-navy-50 via-white to-accent-500/5">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="grid lg:grid-cols-2 gap-12 items-center">
+      <div>
+        <span class="pill">הקסם של ה-UX</span>
+        <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+          המשתמשים שלך <span class="gradient-text">לא יודעים</span> שיש כאן קריפטו.
+        </h2>
+        <p class="mt-4 text-lg text-slate-600">
+          זה לא סלוגן. זו החלטת תכנון. ההתחברות במייל, הארנק נוצר ברקע, הגז משולם על ידי המערכת,
+          הספק רואה דולרים בבנק. אף אחד לא רואה seed phrase. בכלל.
+        </p>
+
+        <div class="mt-8 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div class="grid grid-cols-3 text-sm font-semibold text-navy-900 bg-navy-50">
+            <div class="p-4 border-l border-slate-200">שכבה</div>
+            <div class="p-4 border-l border-slate-200 text-red-600">מוסתר</div>
+            <div class="p-4 text-emerald-700">מוצג</div>
+          </div>
+          <div class="grid grid-cols-3 text-sm border-t border-slate-100">
+            <div class="p-4 border-l border-slate-200 font-semibold text-slate-700">התחברות</div>
+            <div class="p-4 border-l border-slate-200 text-slate-500">מפתחות, seed</div>
+            <div class="p-4 text-slate-700">מייל / Google</div>
+          </div>
+          <div class="grid grid-cols-3 text-sm border-t border-slate-100 bg-slate-50/50">
+            <div class="p-4 border-l border-slate-200 font-semibold text-slate-700">רשת</div>
+            <div class="p-4 border-l border-slate-200 text-slate-500">Polygon, RPC, gas</div>
+            <div class="p-4 text-slate-700">— כלום —</div>
+          </div>
+          <div class="grid grid-cols-3 text-sm border-t border-slate-100">
+            <div class="p-4 border-l border-slate-200 font-semibold text-slate-700">טוקנים</div>
+            <div class="p-4 border-l border-slate-200 text-slate-500">USDC, decimals</div>
+            <div class="p-4 text-slate-700">סכומים בשקל / דולר</div>
+          </div>
+          <div class="grid grid-cols-3 text-sm border-t border-slate-100 bg-slate-50/50">
+            <div class="p-4 border-l border-slate-200 font-semibold text-slate-700">חוזה חכם</div>
+            <div class="p-4 border-l border-slate-200 text-slate-500">ABI, hash, מתודות</div>
+            <div class="p-4 text-slate-700">סטטוס: בתהליך / שולם</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- mock checkout -->
+      <div class="rounded-3xl bg-white shadow-2xl border border-slate-200 p-8">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-rose-400"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+          </div>
+          <span class="font-mono text-[11px]">checkout.effect.io</span>
+        </div>
+        <h3 class="mt-6 text-xl font-bold text-navy-900">סיכום הזמנה</h3>
+        <div class="mt-3 text-sm text-slate-600">חבילת אירוע — בר מצווה • 14/06/2026</div>
+        <div class="mt-4 rounded-xl bg-slate-50 p-4 flex items-center justify-between">
+          <span class="text-slate-700">סך הכל לתשלום</span>
+          <span class="text-2xl font-extrabold text-navy-900">₪9,800</span>
+        </div>
+        <div class="mt-6 space-y-3">
+          <input class="w-full rounded-lg border border-slate-300 px-4 py-3 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30 outline-none" placeholder="מספר כרטיס" value="•••• •••• •••• 4242" readonly />
+          <div class="grid grid-cols-2 gap-3">
+            <input class="rounded-lg border border-slate-300 px-4 py-3" placeholder="MM / YY" value="12 / 28" readonly />
+            <input class="rounded-lg border border-slate-300 px-4 py-3" placeholder="CVC" value="•••" readonly />
+          </div>
+          <button class="w-full bg-navy-700 text-white font-semibold py-3.5 rounded-lg hover:bg-navy-900 transition">
+            שלם בכרטיס אשראי
+          </button>
+          <p class="text-center text-xs text-slate-400">בלחיצה על "שלם" אתה מאשר את תנאי השימוש.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== 30 DAY MVP ============== -->
+<section id="mvp" class="py-24 bg-white">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">תכנית הפעולה</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        מ-0 לעסקה אמיתית בייצור — <span class="gradient-text">ב-30 יום</span>.
+      </h2>
+      <p class="mt-4 text-lg text-slate-600">
+        לא MVP מתואר. MVP שעבר עסקה חיה. עם לקוח אמת. מצולם בווידאו.
+      </p>
+    </div>
+
+    <div class="mt-14 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="rounded-2xl border-2 border-navy-700 bg-white p-6 card-hover">
+        <div class="text-xs font-bold text-accent-500 uppercase tracking-wider">שבוע 1</div>
+        <h3 class="mt-2 text-xl font-extrabold text-navy-900">תשתית</h3>
+        <ul class="mt-4 text-sm space-y-2 text-slate-700">
+          <li class="check">חשבונות Stripe / Privy / Bridge</li>
+          <li class="check">Next.js + Supabase</li>
+          <li class="check">Gnosis Safe Multisig</li>
+          <li class="check">פריסה ל-Polygon Amoy</li>
+        </ul>
+      </div>
+      <div class="rounded-2xl border-2 border-navy-700 bg-white p-6 card-hover">
+        <div class="text-xs font-bold text-accent-500 uppercase tracking-wider">שבוע 2</div>
+        <h3 class="mt-2 text-xl font-extrabold text-navy-900">צינור הבק-אנד</h3>
+        <ul class="mt-4 text-sm space-y-2 text-slate-700">
+          <li class="check">Webhook של Stripe</li>
+          <li class="check">Operator שמזרים USDC</li>
+          <li class="check">Indexer לאירועים</li>
+          <li class="check">דאשבורד אדמין</li>
+        </ul>
+      </div>
+      <div class="rounded-2xl border-2 border-navy-700 bg-white p-6 card-hover">
+        <div class="text-xs font-bold text-accent-500 uppercase tracking-wider">שבוע 3</div>
+        <h3 class="mt-2 text-xl font-extrabold text-navy-900">פרונט + E2E</h3>
+        <ul class="mt-4 text-sm space-y-2 text-slate-700">
+          <li class="check">צ׳קאוט ללקוח</li>
+          <li class="check">פורטל ספקים</li>
+          <li class="check">פורטל סוכנים</li>
+          <li class="check">עסקה ראשונה ב-Testnet</li>
+        </ul>
+      </div>
+      <div class="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-6 card-hover">
+        <div class="text-xs font-bold text-emerald-600 uppercase tracking-wider">שבוע 4</div>
+        <h3 class="mt-2 text-xl font-extrabold text-navy-900">Mainnet 🚀</h3>
+        <ul class="mt-4 text-sm space-y-2 text-slate-700">
+          <li class="check">ביקורת אבטחה (Hacken Express)</li>
+          <li class="check">פריסה ל-Polygon Mainnet</li>
+          <li class="check">לקוח חי, עסקה ראשונה</li>
+          <li class="check">סרטון דמו של 3 דקות</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== PRICING / MONETIZATION ============== -->
+<section id="pricing" class="py-24 bg-gradient-to-b from-white to-slate-50">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">איך Effect מרוויחה</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        שלוש שכבות הכנסה. מתחברות אחת על השנייה.
+      </h2>
+    </div>
+
+    <div class="mt-14 grid md:grid-cols-3 gap-6">
+      <div class="rounded-3xl bg-white border border-slate-200 p-8 card-hover">
+        <div class="text-sm text-accent-500 font-bold uppercase">שכבה 1</div>
+        <h3 class="mt-2 text-2xl font-extrabold text-navy-900">עמלות עסקה</h3>
+        <p class="mt-4 text-slate-600 text-sm">2.5%–3% מכל עסקה ששוחררה. מוטמע בחוזה. אין דרך לעקוף.</p>
+        <div class="mt-6 text-4xl font-extrabold text-navy-900">2.5%</div>
+        <div class="text-xs text-slate-500">ברירת מחדל • 350bps לעסקאות מנוהלות</div>
+      </div>
+      <div class="rounded-3xl bg-navy-900 text-white p-8 card-hover relative overflow-hidden">
+        <span class="absolute top-4 left-4 text-xs bg-accent-500 px-2 py-1 rounded-full font-bold">הליבה הצפויה</span>
+        <div class="text-sm text-accent-400 font-bold uppercase">שכבה 2</div>
+        <h3 class="mt-2 text-2xl font-extrabold">SaaS חודשי</h3>
+        <p class="mt-4 text-slate-300 text-sm">אתר חכם + דאשבורד + ניהול ספקים + תמיכה.</p>
+        <div class="mt-6 space-y-2 text-sm">
+          <div class="flex justify-between"><span>בית אבות</span><span class="font-bold">₪699/חודש</span></div>
+          <div class="flex justify-between"><span>מארגן אירועים</span><span class="font-bold">₪349/חודש</span></div>
+          <div class="flex justify-between"><span>גוף ממשלתי</span><span class="font-bold">₪1,750/חודש</span></div>
+        </div>
+      </div>
+      <div class="rounded-3xl bg-white border border-slate-200 p-8 card-hover">
+        <div class="text-sm text-accent-500 font-bold uppercase">שכבה 3</div>
+        <h3 class="mt-2 text-2xl font-extrabold text-navy-900">תוספים פרימיום</h3>
+        <ul class="mt-4 text-sm space-y-2 text-slate-700">
+          <li class="check">חוקי עמלה מותאמים</li>
+          <li class="check">חבילות אירוע מורכבות</li>
+          <li class="check">חבילת ביקורת ממשלתית</li>
+          <li class="check">מימון ספקים מוקדם (1% factoring)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-12 rounded-2xl bg-gradient-to-br from-navy-700 to-accent-500 text-white p-8 sm:p-12 text-center">
+      <p class="text-sm uppercase tracking-wider opacity-80">חישוב לדוגמה</p>
+      <p class="mt-2 text-2xl sm:text-3xl font-extrabold">
+        $10M GMV × 2.5% = $250k • + 100 לקוחות SaaS = $239k • + תוספים $70k
+      </p>
+      <p class="mt-3 text-3xl sm:text-4xl font-extrabold">≈ $560k ARR בשנה הראשונה.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============== MOAT / FAQ ============== -->
+<section class="py-24 bg-white">
+  <div class="max-w-5xl mx-auto px-6">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="pill">היתרון המבני</span>
+      <h2 class="mt-5 text-4xl sm:text-5xl font-extrabold text-navy-900">
+        למה מתחרים בלי בלוקצ׳יין לא יוכלו להעתיק את זה?
+      </h2>
+    </div>
+    <div class="mt-12 space-y-4">
+      <details class="group rounded-2xl border border-slate-200 bg-white p-6">
+        <summary class="flex justify-between items-center">
+          <span class="text-lg font-bold text-navy-900">פיצול אטומי בעסקה אחת</span>
+          <span class="chev text-accent-500 text-2xl">⌄</span>
+        </summary>
+        <p class="mt-3 text-slate-600">בסטאק פיאט רגיל — פיצול תשלום של ₪9,800 בין 4 ספקים זה 4–6 העברות בנק, 3 התאמות, ופעמים שמשהו נכשל. אצלנו — עסקה אחת. או הכל קרה, או כלום קרה. בלי טלפונים לבנק.</p>
+      </details>
+      <details class="group rounded-2xl border border-slate-200 bg-white p-6">
+        <summary class="flex justify-between items-center">
+          <span class="text-lg font-bold text-navy-900">תיעוד שאי אפשר לזייף</span>
+          <span class="chev text-accent-500 text-2xl">⌄</span>
+        </summary>
+        <p class="mt-3 text-slate-600">כל תשלום, כל מחלוקת, כל פיצול עמלה — רשום בלוקצ׳יין ציבורי, חתום בחותמת זמן. מבקרי המדינה ורגולטורים אוהבים את זה. מתחרה צריך לבנות מערכת פנימית מקבילה ולשכנע רגולטור שהיא אמינה.</p>
+      </details>
+      <details class="group rounded-2xl border border-slate-200 bg-white p-6">
+        <summary class="flex justify-between items-center">
+          <span class="text-lg font-bold text-navy-900">כסף שמבצע את ההסכם בעצמו</span>
+          <span class="chev text-accent-500 text-2xl">⌄</span>
+        </summary>
+        <p class="mt-3 text-slate-600">מתחרים יכתבו "מנוע חוקים" שמנסה לאכוף "תשלם לספק כשהמשמרת מאומתת". אצלנו הכסף עצמו רץ את החוק. אין שכבת אכיפה נוספת שצריך לסנכרן או לפקח עליה.</p>
+      </details>
+      <details class="group rounded-2xl border border-slate-200 bg-white p-6">
+        <summary class="flex justify-between items-center">
+          <span class="text-lg font-bold text-navy-900">מימון ספקים מוקדם — מובנה</span>
+          <span class="chev text-accent-500 text-2xl">⌄</span>
+        </summary>
+        <p class="mt-3 text-slate-600">בגלל שה-USDC באסקרו זמין נזיל אונצ׳יין, אנחנו יכולים להציע לספקים תשלום מוקדם תמורת 1% עמלה — בתוך השרשרת, אטומית. מתחרה פיאט צריך מסגרת אשראי בנקאית, צוות חיתום, ו-KYC לכל הקדמה. אצלנו זה שדרוג חוזה.</p>
+      </details>
+      <details class="group rounded-2xl border border-slate-200 bg-white p-6">
+        <summary class="flex justify-between items-center">
+          <span class="text-lg font-bold text-navy-900">המומנטום הרגולטורי</span>
+          <span class="chev text-accent-500 text-2xl">⌄</span>
+        </summary>
+        <p class="mt-3 text-slate-600">גל הרגולציה של 2024–2026 (MiCA באירופה, חקיקת סטייבלקוין בארה״ב, רגולציה בישראל) הופך תשלומי USDC ל-B2B להעדפה ארגונית. מתחרים שייבנו על מסילות מסורתיות יעברו פלטפורמה תוך שנתיים. אנחנו כבר על המסילה הזו.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============== CONTACT / CTA ============== -->
+<section id="contact" class="py-24 bg-gradient-to-br from-navy-900 via-navy-700 to-accent-500 text-white relative overflow-hidden">
+  <div class="absolute inset-0 grid-lines opacity-10"></div>
+  <div class="relative max-w-4xl mx-auto px-6 text-center">
+    <span class="pill" style="background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.25); color:#ffffff;">הצעד הבא</span>
+    <h2 class="mt-5 text-4xl sm:text-6xl font-extrabold leading-tight">
+      בואו נציג לכם את ה-MVP <br/> ב-15 דקות.
+    </h2>
+    <p class="mt-5 text-lg text-slate-200 max-w-2xl mx-auto">
+      ניקח את העסק שלך, נראה איפה החוזים החכמים שלנו חוסכים שעות ידניות וטעויות,
+      ונבנה איתכם פיילוט תוך 30 יום. אין מחויבות. רק שיחה.
+    </p>
+    <form id="contactForm" class="mt-10 grid sm:grid-cols-2 gap-4 max-w-2xl mx-auto bg-white/10 backdrop-blur p-6 rounded-2xl border border-white/20">
+      <input required name="name" placeholder="שם מלא" class="rounded-lg bg-white/95 text-slate-900 px-4 py-3 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-white" />
+      <input required type="email" name="email" placeholder="אימייל" class="rounded-lg bg-white/95 text-slate-900 px-4 py-3 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-white" />
+      <input name="company" placeholder="שם החברה / הארגון" class="rounded-lg bg-white/95 text-slate-900 px-4 py-3 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-white sm:col-span-2" />
+      <textarea name="message" rows="3" placeholder="ספרו בקצרה על תהליך התשלום שלכם היום (לא חובה)" class="rounded-lg bg-white/95 text-slate-900 px-4 py-3 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-white sm:col-span-2"></textarea>
+      <button type="submit" class="sm:col-span-2 bg-white text-navy-900 font-bold px-7 py-4 rounded-xl hover:bg-slate-100 transition">
+        שילחו לי הזמנה ליומן ←
+      </button>
+      <p id="formStatus" class="sm:col-span-2 text-sm text-emerald-200 hidden">קיבלנו! נחזור אליכם תוך יום עסקים.</p>
+    </form>
+    <p class="mt-8 text-sm text-slate-300">
+      או ישירות: <a class="underline hover:text-white" href="mailto:hello@effect.io">hello@effect.io</a>
+    </p>
+  </div>
+</section>
+
+<!-- ============== FOOTER ============== -->
+<footer class="bg-navy-900 text-slate-400 py-12">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="grid md:grid-cols-4 gap-8 text-sm">
+      <div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-500 to-accent-400 grid place-items-center text-white font-extrabold">E</div>
+          <span class="text-lg font-extrabold text-white">Effect</span>
+        </div>
+        <p class="mt-3">תשתית תשלומים היברידית: פיאט מקדימה, חוזים חכמים מאחורה.</p>
+      </div>
+      <div>
+        <div class="text-white font-bold mb-3">מוצר</div>
+        <ul class="space-y-2">
+          <li><a class="hover:text-white" href="#how">איך זה עובד</a></li>
+          <li><a class="hover:text-white" href="#cases">מקרי שימוש</a></li>
+          <li><a class="hover:text-white" href="#pricing">תמחור</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="text-white font-bold mb-3">טכנולוגיה</div>
+        <ul class="space-y-2">
+          <li>Polygon PoS</li>
+          <li>USDC (Circle)</li>
+          <li>Solidity • UUPS</li>
+          <li>OpenZeppelin v5</li>
+        </ul>
+      </div>
+      <div>
+        <div class="text-white font-bold mb-3">צרו קשר</div>
+        <ul class="space-y-2">
+          <li><a class="hover:text-white" href="mailto:hello@effect.io">hello@effect.io</a></li>
+          <li>תל אביב, ישראל</li>
+        </ul>
+      </div>
+    </div>
+    <div class="mt-10 pt-6 border-t border-white/10 text-xs flex flex-col sm:flex-row justify-between gap-3">
+      <span>© 2026 Effect. כל הזכויות שמורות.</span>
+      <span>נבנה עם חוזים חכמים על Polygon PoS</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const form = document.getElementById('contactForm');
+  if (form) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      document.getElementById('formStatus').classList.remove('hidden');
+      form.querySelectorAll('input, textarea').forEach(el => el.value = '');
+    });
+  }
+</script>
+
+</body>
+</html>
